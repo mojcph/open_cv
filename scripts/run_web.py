@@ -178,7 +178,7 @@ def main() -> int:
                          rectifier=rectifier,
                          depth_worker=depth_worker, depth_cfg=cfg.depth,
                          detection_worker=detection_worker, model_name=cfg.detection.model,
-                         exposure_link=exposure_link)
+                         exposure_link=exposure_link, camera_cfg=cfg.camera)
         print_remote_hint(cfg.web.host, cfg.web.port)
         app.run(host=cfg.web.host, port=cfg.web.port, threaded=True, use_reloader=False)
     finally:

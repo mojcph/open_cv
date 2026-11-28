@@ -59,6 +59,16 @@ def test_index_page_has_two_pictures_and_nav(running_rig):
     assert b"rig-status" in page
 
 
+def test_camera_panel_lists_settings_and_page_info(running_rig):
+    from stereovision.config import CameraConfig
+
+    cam = CameraConfig(width=1280, height=960, lens_position=2.0, match_exposure=False)
+    page = create_app(running_rig(), camera_cfg=cam).test_client().get("/").data
+    assert b'id="cam-sync"' in page and b'id="cam-exposure"' in page   # live values
+    assert "1280 × 960".encode() in page and b"0.50 m" in page and b"independent" in page
+    assert b'class="info-pop"' in page and b"swap_left_right" in page   # hover explanation
+
+
 def test_nav_lists_only_enabled_pages(running_rig):
     page = create_app(running_rig()).test_client().get("/").data
     for label in (b">Calibration<", b">Rectified<", b">Distance<", b">Objects<"):

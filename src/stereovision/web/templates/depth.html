@@ -8,22 +8,24 @@
 ] %}
 {% block title %}Distance{% endblock %}
 {% block stats %}
-  <dt>Distance (direct line)</dt><dd id="distance">–</dd>
+  <dt>Distance (direct)</dt><dd id="distance">–</dd>
   <dt>Depth (Z)</dt><dd id="depthz">–</dd>
   <dt>Depth rate</dt><dd><span id="fps">–</span> fps</dd>
   <dt>Valid pixels</dt><dd id="valid">–</dd>
+{% endblock %}
+{% block info %}
+  <p>Distance is the straight line from the midpoint between the cameras.
+    Click either picture to measure there (median over a small circle).
+    Depth (Z) is measured straight ahead along the camera axis; the heatmap shows Z.
+    Heatmap: red = near ({{ (min_mm / 1000) | round(2) }} m), blue = far
+    ({{ (max_mm / 1000) | round(1) }} m), black = no depth (no texture, or only one camera
+    sees it). Closest measurable: about {{ (closest_mm / 1000) | round(2) }} m.</p>
 {% endblock %}
 {% block panel %}
   <div class="controls">
     <button id="centre" type="button" class="secondary">Centre</button>
   </div>
   <p id="message" class="message error" role="status"></p>
-  <p class="small">Distance is the straight line from the midpoint between the cameras.
-    Click either picture to measure there (median over a small circle).
-    Depth (Z) is measured straight ahead along the camera axis; the heatmap shows Z.
-    Heatmap: red = near ({{ (min_mm / 1000) | round(2) }} m), blue = far
-    ({{ (max_mm / 1000) | round(1) }} m), black = no depth (no texture, or only one camera
-    sees it). Closest measurable: about {{ (closest_mm / 1000) | round(2) }} m.</p>
 {% endblock %}
 {% block scripts %}
 <script>

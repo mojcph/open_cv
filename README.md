@@ -47,8 +47,10 @@ rpicam-hello --list-cameras
   `max_pair_dt_ms`.
 - With sync on, the stream starts about 3–4 s after launch, while the cameras align.
 
-All pages share one layout: picture 1 | picture 2 | side panel (page text and controls,
-then navigation). The header shows the camera sync status. As the window gets narrower,
+All pages share one layout: picture 1 | picture 2 | side panel (navigation, then the
+page's readouts and controls, then a Camera box with the live camera values and the fixed
+settings from the config). The header shows a short camera state (in sync / out of
+sync / error). Hover the page box's heading (ⓘ) to see what the page shows. As the window gets narrower,
 the panel moves below the pictures, and then everything stacks into one column. Pictures
 scale down to fit the window; only the display shrinks, not the stream. Each picture is
 its own stream (`/video/0`, `/video/1`, `/depth/video/0`, …).

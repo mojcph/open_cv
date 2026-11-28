@@ -2,7 +2,8 @@
 {#- Shared layout. A page sets `pictures` (1 or 2 dicts: src, alt, caption, cls) and
     `rate_stream` (the endpoint of its picture stream, for "Picture rate") at the top
     level, and fills the `panel` and `scripts` blocks (`heading` defaults to the title; `stats` adds
-    <dt>/<dd> rows below the picture rate). Columns: picture 1 | picture 2 | side
+    <dt>/<dd> rows below the picture rate; `info` is the page's explanation, shown when the mouse
+    is over the panel heading). Columns: picture 1 | picture 2 | side
     panel (text + navigation); they stack as the window gets narrower. -#}
 <html lang="en">
   <head>
@@ -34,10 +35,19 @@
             <li><a href="{{ url }}"{% if active %} aria-current="page"{% endif %}>{{ label }}</a></li>
             {% endfor %}
           </ul>
-          <p class="small"><a href="{{ url_for('camera_status') }}">Camera status (JSON)</a></p>
         </nav>
         <section class="panel">
-          <h2>{% block heading %}{{ self.title() }}{% endblock %}</h2>
+          {% set info %}{% block info %}{% endblock %}{% endset %}
+          {% if info | trim %}
+          {#- Explanation pops up on hover (or keyboard focus) over the heading. -#}
+          <div class="has-info">
+            <h2 tabindex="0" aria-describedby="page-info">{% block heading %}{{ self.title() }}{% endblock %}
+              <span class="info-mark" aria-hidden="true">ⓘ</span></h2>
+            <div id="page-info" class="info-pop" role="tooltip">{{ info }}</div>
+          </div>
+          {% else %}
+          <h2>{{ self.heading() }}</h2>
+          {% endif %}
           {#- One table for all readouts, so labels and values line up in two columns. -#}
           {% set stats %}{% block stats %}{% endblock %}{% endset %}
           {% if rate_stream is defined or stats | trim %}
@@ -51,33 +61,56 @@
           {% endif %}
           {% block panel %}{% endblock %}
         </section>
+        <section class="panel camera" aria-label="Camera">
+          <h2>Camera</h2>
+          {#- Live values (filled by pollStatus) first, then the fixed settings from the config. -#}
+          <dl class="stats">
+            <dt>Left / right</dt><dd id="cam-state">–</dd>
+            <dt>Sync (Δ)</dt><dd id="cam-sync">–</dd>
+            <dt>Frame rate</dt><dd id="cam-fps">–</dd>
+            <dt>Exposure</dt><dd id="cam-exposure">–</dd>
+            <dt>Gain</dt><dd id="cam-gain">–</dd>
+          </dl>
+          {% if camera_settings %}
+          <dl class="stats settings">
+            {% for label, value in camera_settings %}
+            <dt>{{ label }}</dt><dd>{{ value }}</dd>
+            {% endfor %}
+          </dl>
+          {% endif %}
+        </section>
       </aside>
     </main>
 
     <script>
-      // Header status line: camera state and left/right sync, on every page.
+      // Header pill: short camera state on every page; details go in the Camera panel.
       const rigStatus = document.getElementById("rig-status");
       const pictureFps = document.getElementById("picture-fps");
       const pictureDelay = document.getElementById("picture-delay");
       const rateStream = {{ (rate_stream if rate_stream is defined else none) | tojson }};
+      const cam = (id, text) => { document.getElementById(id).textContent = text; };
       async function pollStatus() {
         try {
           const s = await (await fetch("{{ url_for('camera_status') }}")).json();
           const running = s.left === "Running" && s.right === "Running";
-          const fps = s.camera_fps === null ? "" : ` · ${s.camera_fps} fps`;
-          // Shared exposure: a high gain means little light, so noisier pictures and depth.
-          const exp = s.exposure ? ` · ${s.exposure.exposure_ms} ms × ${s.exposure.gain}` : "";
           if (running && s.in_sync) {
-            rigStatus.textContent = `cameras in sync · Δ ${s.pair_dt_ms} ms${fps}${exp}`;
+            rigStatus.textContent = "cameras in sync";
             rigStatus.className = "status ok";
           } else if (running) {
-            rigStatus.textContent = `out of sync · Δ ${s.pair_dt_ms} ms${fps}${exp}`;
+            rigStatus.textContent = "cameras out of sync";
             rigStatus.className = "status warn";
           } else {
             rigStatus.textContent = `left: ${s.left} · right: ${s.right}`;
             rigStatus.className = String(s.left + s.right).includes("ERROR") ? "status error"
                                                                                : "status warn";
           }
+          cam("cam-state", s.left === s.right ? s.left : `${s.left} / ${s.right}`);
+          cam("cam-sync", s.pair_dt_ms === null ? "–"
+              : `${s.pair_dt_ms} ms ${s.in_sync ? "(in sync)" : "(out of sync)"}`);
+          cam("cam-fps", s.camera_fps === null ? "–" : `${s.camera_fps} fps`);
+          // Shared exposure: a high gain means little light, so noisier pictures and depth.
+          cam("cam-exposure", s.exposure ? `${s.exposure.exposure_ms} ms` : "–");
+          cam("cam-gain", s.exposure ? `× ${s.exposure.gain}` : "–");
           if (pictureFps) {
             const p = s.pictures[rateStream];  // undefined until this page's stream opened
             pictureFps.textContent = p ? p.fps.toFixed(1) : "–";
