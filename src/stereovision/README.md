@@ -96,7 +96,7 @@ the exposure time, then raises the gain:
 - **Lower `frame_rate`:** allows longer exposures and less gain, at the cost of more motion
   blur and slower updates. Higher `frame_rate` does the opposite.
 
-The header of every page shows the current exposure as `exposure ms × gain`. A gain above
+The Camera box on every page shows the current exposure time and gain. A gain above
 ~4 means light is getting poor and depth will get noisier.
 
 **`match_exposure: true` (default):** the left camera runs auto exposure and auto white
