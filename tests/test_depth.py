@@ -157,6 +157,14 @@ def test_depth_endpoints(depth_rig, worker):
     assert client.post("/depth/point", json={"fx": 2}).status_code == 400
     assert client.post("/depth/point", data="nope").status_code == 400
 
+    # Heatmap range: starts at the config value, the toggle endpoint changes it.
+    assert m["max_mm"] == DepthConfig().display_max_mm
+    assert b"Heatmap range" in client.get("/depth/").data
+    assert client.post("/depth/range", json={"max_mm": 25000}).get_json()["max_mm"] == 25000
+    assert client.get("/depth/measure").get_json()["max_mm"] == 25000
+    assert client.post("/depth/range", json={"max_mm": 100}).status_code == 400  # below min
+    assert client.post("/depth/range", data="nope").status_code == 400
+
     resp = client.get("/depth/video/0")
     assert next(resp.response).startswith(b"--frame\r\nContent-Type: image/jpeg")
     resp.close()

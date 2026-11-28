@@ -16,6 +16,9 @@ from stereovision.web.stream import SharedRenderer, picture_response
 
 WHITE, BLACK = (255, 255, 255), (0, 0, 0)
 
+# Heatmap far limits the page's range button switches between: room / street.
+RANGE_PRESETS_MM = (3000.0, 25000.0)
+
 
 def draw_measurement(image: np.ndarray, x: int, y: int, mm: float | None, radius: int) -> None:
     """Crosshair + label, drawn in place (outlined so it reads on any background)."""
@@ -46,6 +49,7 @@ def create_blueprint(
     bp = Blueprint("depth", __name__, url_prefix="/depth")
     lock = threading.Lock()
     point = {"fx": 0.5, "fy": 0.5}  # measurement point as a fraction of the image
+    heat_range = {"max_mm": cfg.display_max_mm}  # far end of the heatmap colours; starts at config
 
     def measure(frame: DepthFrame) -> tuple[int, int, float | None]:
         h, w = frame.left.shape[:2]
@@ -57,7 +61,9 @@ def create_blueprint(
         x, y, mm = measure(frame)
         left = frame.left.copy()
         draw_measurement(left, x, y, mm, cfg.measure_radius_px)
-        heat = colorize_depth(frame.depth, cfg.display_min_mm, cfg.display_max_mm)
+        with lock:
+            max_mm = heat_range["max_mm"]
+        heat = colorize_depth(frame.depth, cfg.display_min_mm, max_mm)
         heat = cv2.resize(heat, (left.shape[1], left.shape[0]), interpolation=cv2.INTER_NEAREST)
         draw_measurement(heat, x, y, mm, cfg.measure_radius_px)
         return left, heat
@@ -67,8 +73,8 @@ def create_blueprint(
     @bp.route("/")
     def page():
         return render_template(
-            "depth.html", min_mm=cfg.display_min_mm, max_mm=cfg.display_max_mm,
-            closest_mm=worker.engine.min_distance_mm,
+            "depth.html", min_mm=cfg.display_min_mm, max_mm=heat_range["max_mm"],
+            presets_mm=RANGE_PRESETS_MM, closest_mm=worker.engine.min_distance_mm,
         )
 
     @bp.route("/video/<int:index>")
@@ -88,6 +94,20 @@ def create_blueprint(
             point.update(fx=fx, fy=fy)
         return jsonify(point)
 
+    @bp.route("/range", methods=["POST"])
+    def set_range():
+        data = request.get_json(silent=True) or {}
+        try:
+            max_mm = float(data["max_mm"])
+        except (KeyError, TypeError, ValueError):
+            return jsonify(error="send JSON {max_mm}"), 400
+        if not cfg.display_min_mm < max_mm <= 100_000:
+            msg = f"max_mm must be above {cfg.display_min_mm:g} and at most 100000"
+            return jsonify(error=msg), 400
+        with lock:
+            heat_range["max_mm"] = max_mm
+        return jsonify(min_mm=cfg.display_min_mm, max_mm=max_mm)
+
     @bp.route("/measure")
     def get_measure():
         frame = worker.latest()
@@ -100,6 +120,7 @@ def create_blueprint(
             depth_mm=_round(frame.depth_at(x, y, cfg.measure_radius_px)),
             fps=round(worker.fps, 1), error=worker.error,
             valid_fraction=round(float(np.isfinite(frame.depth).mean()), 3),
+            max_mm=heat_range["max_mm"],
         )
 
     return bp

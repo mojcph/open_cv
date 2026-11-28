@@ -53,7 +53,7 @@ depth:
   speckle_range: 2
   mode: 3way             # sgbm | 3way (faster) | hh (best, slowest)
   display_min_mm: 300    # heatmap colour range
-  display_max_mm: 3000
+  display_max_mm: 25000  # 25 m: far end of the heatmap colour range
   measure_radius_px: 8   # median over this radius around the clicked point
 
 # Object detection (phase 5): YOLO-E with text prompts, run on the rectified left image.

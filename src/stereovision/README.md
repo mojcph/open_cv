@@ -132,6 +132,8 @@ For a street scene, nothing is close, so **`num_disparities` can drop to 64** (c
 distance becomes ~0.9 m). The time saved can pay for **`scale: 0.75`**, which gives more
 precision at range. `display_max_mm` only sets the colour range of the depth heatmap.
 Raise it to 20000–30000 for the street, or everything beyond 3 m shows as one colour.
+It is only the starting value: the **Switch to 3 m / 25 m** button on the Distance page
+changes the range live (shown as *Heatmap range*), until the server restarts.
 
 Matching uses grayscale, so it needs **texture**: contrast and detail. Plain car doors,
 smooth asphalt, sky and deep shadow give "no depth" or unreliable values in any setting.
