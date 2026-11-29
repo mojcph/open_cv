@@ -19,7 +19,7 @@ from stereovision.calibration.board import make_board
 from stereovision.calibration.capture import CaptureStore, capture_meta
 from stereovision.calibration.io import camera_mismatch, load_calibration
 from stereovision.camera.exposure import ExposureLink
-from stereovision.camera.picam import PicamSource
+from stereovision.camera.picam import PicamSource, sync_timeout_for
 from stereovision.camera.stereo_rig import StereoRig
 from stereovision.config import DEFAULT_CONFIG_PATH, CameraConfig, load_config
 from stereovision.depth.engine import DepthEngine, DepthWorker
@@ -160,7 +160,8 @@ def main() -> int:
         print("Object detection disabled: it needs a calibration for distances")
     rig.start()
     print("Starting cameras (software sync takes a few seconds)...", flush=True)
-    problem = rig.wait_until_running()
+    # Sync needs a fixed number of frames, so allow longer at low frame rates.
+    problem = rig.wait_until_running(timeout=sync_timeout_for(cfg.camera.frame_rate) + 10)
     if problem:
         rig.stop()
         print(f"ERROR: {problem}")

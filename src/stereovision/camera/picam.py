@@ -16,6 +16,15 @@ SYNC_MODES = {
     "client": controls.rpi.SyncModeEnum.Client,
 }
 
+# libcamera software sync reports SyncReady after a fixed number of frames (its SyncFrames
+# default), so the wait grows as the frame rate drops: ~3.3 s at 30 fps, ~10 s at 10 fps.
+LIBCAMERA_SYNC_FRAMES = 100
+
+
+def sync_timeout_for(frame_rate: float) -> float:
+    """Seconds to wait for SyncReady: 2.5x the expected time, at least 10 s."""
+    return max(10.0, 2.5 * LIBCAMERA_SYNC_FRAMES / frame_rate)
+
 
 class PicamSource:
     """One Pi camera with fixed sensor mode, frame rate and manual focus.
@@ -36,7 +45,7 @@ class PicamSource:
         frame_rate: float = 30.0,
         lens_position: float | None = 1.0,
         sync: str = "off",
-        sync_timeout_s: float = 10.0,
+        sync_timeout_s: float | None = None,  # None = from the frame rate
         buffer_count: int = 4,
         exposure_link: ExposureLink | None = None,
         exposure_role: str = "leader",
@@ -51,7 +60,8 @@ class PicamSource:
         self.frame_rate = frame_rate
         self.lens_position = lens_position
         self.sync = sync
-        self.sync_timeout_s = sync_timeout_s
+        self.sync_timeout_s = (sync_timeout_for(frame_rate) if sync_timeout_s is None
+                               else sync_timeout_s)
         self.buffer_count = buffer_count
         self._camera: Picamera2 | None = None
         self._synced = False
