@@ -81,6 +81,11 @@ def render_page(
     return page
 
 
+def object_points(board: cv2.aruco.CharucoBoard, ids: np.ndarray) -> np.ndarray:
+    """3D board coordinates (mm, z=0) for the given ChArUco corner ids, shape (N, 1, 3)."""
+    return board.getChessboardCorners()[ids.ravel()].reshape(-1, 1, 3).astype(np.float32)
+
+
 def detect_corners(board: cv2.aruco.CharucoBoard, gray: np.ndarray):
     """Detect ChArUco corners. Returns (corners Nx1x2 float32, ids Nx1 int32), or (None, None)."""
     corners, ids, _, _ = cv2.aruco.CharucoDetector(board).detectBoard(gray)

@@ -10,14 +10,33 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from stereovision.calibration.board import detect_corners
+from stereovision.calibration.board import detect_corners, object_points
 
 GREEN = (0, 200, 0)
 RED = (0, 0, 230)
+ORANGE = (0, 140, 255)
+
+# Board tilt (angle between the board and the image plane). Calibration needs a good share of
+# clearly tilted views: with only near straight-on views the focal length is not determined.
+GOOD_TILT_DEG = 25.0
+MIN_TILT_CORNERS = 6
+
+# imx708 (Camera Module 3): 4.74 mm lens, 1.4 um pixels; the 2304x1296 mode (2x2 binned) is
+# cropped to 1728x1296 (4:3) and scaled to the output width -> pitch 2.8 um * 1728 / width.
+LENS_MM, BINNED_PITCH_UM, CROP_WIDTH_PX = 4.74, 2.8, 1728
 
 # Camera settings that change the images' geometry; calibration is only valid for these.
 CAMERA_META_KEYS = ("width", "height", "rotation", "sensor_size", "lens_position",
                     "left_index", "right_index", "swap_left_right")
+
+
+def expected_focal_px(meta: dict) -> float | None:
+    """Focal length in pixels from the lens specification, or None for an unknown mode."""
+    cam = meta.get("camera", {})
+    if cam.get("sensor_size") != [2304, 1296] or not cam.get("width"):
+        return None
+    pitch_mm = BINNED_PITCH_UM * CROP_WIDTH_PX / cam["width"] / 1000
+    return LENS_MM / pitch_mm
 
 
 def capture_meta(camera_cfg, board_cfg) -> dict:
@@ -72,16 +91,43 @@ def check_pair(det: PairDetection, min_common: int) -> str | None:
     return None
 
 
-def draw_view(image: np.ndarray, det: ViewDetection, good: bool) -> np.ndarray:
-    """Copy of image with detected corners and a count label."""
+def board_tilt_deg(board: cv2.aruco.CharucoBoard, det: ViewDetection,
+                   image_size: tuple[int, int], focal_px: float) -> float | None:
+    """Angle in degrees between the board and the image plane (0 = straight-on), or None.
+
+    An estimate from a nominal camera (focal_px, centred, no distortion): good to a few
+    degrees, enough to tell straight-on from tilted views before calibration exists.
+    """
+    if det.count < MIN_TILT_CORNERS:
+        return None
+    w, h = image_size
+    K = np.array([[focal_px, 0, w / 2], [0, focal_px, h / 2], [0, 0, 1]], np.float64)
+    obj = object_points(board, det.ids)
+    try:
+        ok, rvec, _ = cv2.solvePnP(obj, det.corners, K, None, flags=cv2.SOLVEPNP_IPPE)
+    except cv2.error:  # e.g. all corners on one line
+        return None
+    if not ok:
+        return None
+    normal_z = cv2.Rodrigues(rvec)[0][2, 2]  # board normal along the camera axis
+    return float(np.degrees(np.arccos(min(1.0, abs(normal_z)))))
+
+
+def draw_view(image: np.ndarray, det: ViewDetection, good: bool,
+              tilt_deg: float | None = None) -> np.ndarray:
+    """Copy of image with detected corners, a count label and (if given) the board tilt."""
     out = image.copy()
     if det.corners is not None:
         # ids=None draws the corner markers only; id labels clutter the preview.
         cv2.aruco.drawDetectedCornersCharuco(out, det.corners, None, GREEN)
-    color = GREEN if good else RED
     scale = image.shape[1] / 600  # keep the label readable at any resolution
+    thick = max(2, int(2 * scale))
     cv2.putText(out, f"{det.count} corners", (int(10 * scale), int(30 * scale)),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.8 * scale, color, max(2, int(2 * scale)), cv2.LINE_AA)
+                cv2.FONT_HERSHEY_SIMPLEX, 0.8 * scale, GREEN if good else RED, thick, cv2.LINE_AA)
+    if tilt_deg is not None:
+        colour = GREEN if tilt_deg >= GOOD_TILT_DEG else ORANGE
+        cv2.putText(out, f"tilt {tilt_deg:.0f} deg", (int(10 * scale), int(62 * scale)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.8 * scale, colour, thick, cv2.LINE_AA)
     return out
 
 

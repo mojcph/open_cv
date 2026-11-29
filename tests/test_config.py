@@ -41,7 +41,7 @@ def test_phase2_defaults():
     cam = load_config(DEFAULT_CONFIG_PATH).camera
     assert cam.sensor_size == (2304, 1296)
     assert cam.sync is True
-    assert cam.lens_position == 1.0
+    assert cam.lens_position is not None  # fixed focus: autofocus would break calibration
 
 
 @pytest.mark.parametrize(

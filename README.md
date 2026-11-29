@@ -88,6 +88,10 @@ A4 landscape.
    capture runs while the /calibrate page is open.
 5. Collect 20–30 pairs: cover the centre, the corners and the edges of the image, vary the
    distance (0.5–1.5 m) and the tilt (up to ~45°), and hold still.
+   Each picture shows the board's **tilt** (estimated from the nominal lens, good to a few
+   degrees). It turns green from 25°, and the panel counts the saved pairs tilted that much.
+   Aim for at least half: with only near straight-on views (under ~15°) the calibration
+   cannot pin down the focal length, and the baseline and depth come out wrong.
 
 Pairs are saved as PNG to `calibration/captures/` (`000_left.png`, `000_right.png`, …),
 with `meta.json` recording the camera and board settings. To start over, delete that folder.

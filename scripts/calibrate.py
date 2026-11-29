@@ -13,7 +13,7 @@ from pathlib import Path
 
 from stereovision.calibration.board import make_board
 from stereovision.calibration.calibrate import CalibrationError, calibrate_stereo, report
-from stereovision.calibration.capture import CaptureStore, detect_pair
+from stereovision.calibration.capture import CaptureStore, detect_pair, expected_focal_px
 from stereovision.calibration.io import save_calibration
 from stereovision.config import BoardConfig
 
@@ -21,17 +21,6 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CAPTURES = ROOT / "calibration" / "captures"
 DEFAULT_OUT = ROOT / "calibration" / "stereo.npz"
 EXPECTED_BASELINE_MM = 87.0
-# imx708: 4.74 mm lens, 1.4 um pixels; 2304x1296 mode (2x2 binned) cropped to 1728x1296 (4:3)
-# and scaled to the output width -> pixel pitch 2.8 um * 1728 / output_width.
-LENS_MM, BINNED_PITCH_UM, CROP_WIDTH_PX = 4.74, 2.8, 1728
-
-
-def expected_focal_px(meta: dict) -> float | None:
-    cam = meta.get("camera", {})
-    if cam.get("sensor_size") != [2304, 1296] or not cam.get("width"):
-        return None
-    pitch_mm = BINNED_PITCH_UM * CROP_WIDTH_PX / cam["width"] / 1000
-    return LENS_MM / pitch_mm
 
 
 def main() -> int:

@@ -14,7 +14,8 @@
     <button id="auto" type="button" class="secondary" aria-pressed="false">Auto: off</button>
     <button id="undo" type="button" class="secondary">Delete last</button>
   </div>
-  <p class="readout">Saved pairs: <strong id="count">{{ count }}</strong></p>
+  <p class="readout">Saved pairs: <strong id="count">{{ count }}</strong>
+    · tilted ≥ {{ good_tilt | int }}°: <strong id="tilted">–</strong></p>
   <p id="auto-status" class="message"></p>
   <p id="message" class="message" role="status"></p>
   <details>
@@ -25,7 +26,9 @@
         pose. Poses too similar to a saved one are skipped.</li>
       <li>Cover the whole image: centre, all four corners and the edges.</li>
       <li>Vary the distance (0.5–1.5 m) and tilt the board up to ~45° in different
-        directions.</li>
+        directions. The pictures show the tilt; it turns green from {{ good_tilt | int }}°.
+        Aim for at least half the pairs tilted: straight-on views alone can't pin down the
+        focal length.</li>
     </ul>
     <p class="small">Saved to <code>{{ folder }}</code></p>
   </details>
@@ -52,7 +55,9 @@
     const r = await post("{{ url_for('calibrate.capture') }}");
     count.textContent = r.count;
     if (r.saved) {
-      show(`Saved pair ${r.index} — left ${r.left}, right ${r.right}, common ${r.common}`, true);
+      const tilt = r.tilt == null ? "" : `, tilt ${Math.round(r.tilt)}°`;
+      show(`Saved pair ${r.index} — left ${r.left}, right ${r.right}, common ${r.common}${tilt}`,
+           true);
     } else {
       show(`Not saved: ${r.reason}`, false);
     }
@@ -87,13 +92,15 @@
     try {
       const s = await (await fetch("{{ url_for('calibrate.get_state') }}")).json();
       count.textContent = s.count;
+      document.getElementById("tilted").textContent = s.tilted;
       autoOn = s.auto;
       renderAuto();
       if (s.mismatch) show(s.mismatch, false);
       if (autoOn && s.message) autoStatus.textContent = "Auto: " + s.message;
       if (s.last && s.last.index !== lastSeen) {
         if (lastSeen !== null || autoOn) {
-          show(`Saved pair ${s.last.index} — common ${s.last.common} corners`, true);
+          const tilt = s.last.tilt == null ? "" : `, tilt ${Math.round(s.last.tilt)}°`;
+          show(`Saved pair ${s.last.index} — common ${s.last.common} corners${tilt}`, true);
         }
         lastSeen = s.last.index;
       }

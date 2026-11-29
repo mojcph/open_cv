@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 import cv2
 import numpy as np
 
+from stereovision.calibration.board import object_points
 from stereovision.calibration.capture import PairDetection, ViewDetection
 
 MIN_PAIRS = 3
@@ -58,11 +59,6 @@ class StereoCalibration:
         m2x, m2y = cv2.initUndistortRectifyMap(self.K2, self.D2, self.R2, self.P2, size,
                                                cv2.CV_16SC2)
         return m1x, m1y, m2x, m2y
-
-
-def object_points(board: cv2.aruco.CharucoBoard, ids: np.ndarray) -> np.ndarray:
-    """3D board coordinates (mm, z=0) for the given ChArUco corner ids, shape (N, 1, 3)."""
-    return board.getChessboardCorners()[ids.ravel()].reshape(-1, 1, 3).astype(np.float32)
 
 
 def _common_points(board, det: PairDetection):
